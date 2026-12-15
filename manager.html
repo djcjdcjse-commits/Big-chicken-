@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BIG CHICKEN | الكاشير</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f6f6;color:#191919;font-family:Tahoma,Arial,sans-serif}
+header{background:#171717;color:#fff;padding:18px;text-align:center;border-bottom:5px solid #d71920}
+.logo{font-size:26px;font-weight:900}.logo span{color:#ff3038}main{max-width:1100px;margin:auto;padding:18px}
+.panel,.order{background:white;border:1px solid #e8e8e8;border-radius:15px;padding:16px;margin-bottom:14px}
+.login{max-width:420px;margin:35px auto}.login h2{text-align:center}
+input{width:100%;padding:13px;border:1px solid #ddd;border-radius:10px;margin:7px 0 12px;font:inherit}
+button{border:0;border-radius:10px;padding:11px 14px;font:inherit;font-weight:bold;cursor:pointer}
+.primary{background:#d71920;color:#fff;width:100%}.muted{background:#eee}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.tabs button.active{background:#171717;color:white}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.order h3{margin:0 0 8px}.meta{color:#666;font-size:13px;line-height:1.8}.items{border-top:1px solid #eee;margin-top:10px;padding-top:8px;line-height:1.9}
+.total{font-weight:900;color:#d71920;margin:10px 0}.actions{display:flex;gap:7px;flex-wrap:wrap}.actions button{flex:1;min-width:100px}
+.status{display:inline-block;border-radius:20px;padding:5px 10px;background:#fff0d5;font-size:12px}
+#message{margin:10px 0;color:#b00020}.empty{text-align:center;color:#777;padding:30px}
+.small{font-size:12px;color:#777}.sound-btn{background:#171717;color:#fff}.menu-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}.menu-row{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:12px;border-bottom:1px solid #eee}.menu-row:last-child{border-bottom:0}.menu-row small{display:block;color:#777}.menu-row button{white-space:nowrap}.danger{background:#ffe7e7;color:#a40000}.hidden{display:none!important}.sound-state{font-size:12px;color:#666;margin-top:5px}
+</style></head>
+<body>
+<header><div class="logo">BIG <span>CHICKEN</span></div><div>لوحة الكاشير وإدارة الطلبات</div></header>
+<main>
+<section id="login" class="panel login">
+<h2>تسجيل دخول الموظفين</h2><p class="small">هذه الشاشة مخصصة للموظفين المضافين إلى حساب المطعم.</p>
+<label>البريد الإلكتروني</label><input id="email" type="email" autocomplete="username" placeholder="name@example.com">
+<label>كلمة المرور</label><input id="password" type="password" autocomplete="current-password" placeholder="••••••••">
+<button id="loginBtn" class="primary">تسجيل الدخول</button><div id="loginMsg"></div>
+</section>
+<section id="app" hidden>
+<div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+<div><b>الطلبات الواردة</b><div class="small" id="who"></div><div class="sound-state" id="soundState">فعّل صوت التنبيه حتى تسمع الطلبات الجديدة.</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="sound-btn" id="enableSound">🔔 تفعيل صوت التنبيه</button><button class="muted" id="logout">تسجيل الخروج</button></div>
+</div>
+<div class="tabs" id="tabs">
+<button data-status="awaiting_payment" class="active">بانتظار تحصيل المبلغ</button><button data-status="new">تم القبول</button><button data-status="preparing">جاري التحضير</button><button data-status="ready">الطلب جاهز</button><button id="menuTab" class="muted">إدارة المنيو</button>
+</div>
+<section id="menuPanel" class="panel" hidden><h2>إدارة الأصناف والأسعار</h2><p class="small">التعديلات تظهر للزبائن بعد تحديث المنيو. حذف الصنف يعني إيقاف عرضه مع الاحتفاظ به في الطلبات القديمة.</p><form id="itemForm"><input type="hidden" id="itemId"><div class="menu-form"><input id="itemName" placeholder="اسم الصنف بالعربي" required><input id="itemNameEn" placeholder="اسم الصنف بالإنجليزي"><input id="itemPrice" type="number" min="0" step="1" placeholder="السعر" required><select id="itemCategory" required><option value="">اختر القسم</option></select></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="primary" style="width:auto" type="submit" id="saveItem">إضافة الصنف</button><button class="muted" type="button" id="cancelEdit" hidden>إلغاء التعديل</button></div><div id="menuMsg" class="small"></div></form><div id="menuList">جاري تحميل المنيو...</div></section>
+<div id="orders" class="grid"><div class="empty">جاري تحميل الطلبات...</div></div>
+<div id="message"></div>
+</section>
+</main>
+<script>
+const SUPABASE_URL="https://sbbsskehpkqdnngzplgn.supabase.co";
+const SUPABASE_KEY="sb_publishable_6dKhjuq27JQRrhYIkr1ZEg_v1R8DpSE";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let currentStatus="awaiting_payment",orders=[],channel=null,audioCtx=null,soundEnabled=false,knownOrderIds=new Set(),alarmTimer=null,menuItems=[],menuCategories=[],isAdmin=false,showingMenu=false;
+function unlockSound(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();audioCtx.resume().then(()=>{soundEnabled=true;$('soundState').textContent='🔊 صوت التنبيه مفعّل — اترك الصفحة مفتوحة لاستقبال التنبيهات.';playTone(880,.13)})}catch(e){$('soundState').textContent='تعذر تشغيل الصوت في هذا المتصفح.'}}
+function playTone(freq,duration){if(!soundEnabled||!audioCtx)return;try{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.value=freq;o.connect(g);g.connect(audioCtx.destination);g.gain.setValueAtTime(.0001,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.8,audioCtx.currentTime+.025);g.gain.setValueAtTime(.8,audioCtx.currentTime+duration*.65);g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+duration);o.start();o.stop(audioCtx.currentTime+duration)}catch(e){}}
+function newOrderAlarm(){if(!soundEnabled)return;if(alarmTimer)return;const pattern=()=>{const pending=orders.some(o=>o.status==='awaiting_payment');if(!pending){stopOrderAlarm();return}playTone(990,.32);setTimeout(()=>playTone(660,.32),420);alarmTimer=setTimeout(()=>{alarmTimer=null;pattern()},1150);$('soundState').textContent='🚨 تنبيه مستمر: يوجد طلب جديد — أوقفه ببدء التحضير.'};pattern()}
+function stopOrderAlarm(){if(alarmTimer){clearTimeout(alarmTimer);alarmTimer=null}if($('soundState'))$('soundState').textContent='🔊 صوت التنبيه مفعّل — بانتظار الطلبات الجديدة.'}
+
+const $=id=>document.getElementById(id);
+const money=n=>new Intl.NumberFormat("ar-SY").format(Number(n))+" ل.س";
+const labels={awaiting_payment:"بانتظار تحصيل المبلغ",new:"تم القبول",preparing:"جاري التحضير",ready:"الطلب جاهز",delivered:"مكتمل",cancelled:"ملغى"};
+async function sessionCheck(){const {data}=await db.auth.getSession();if(data.session)await enterApp(data.session.user);else{$("login").hidden=false;$("app").hidden=true}}
+async function login(){
+ $("loginMsg").textContent="";
+ const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+ if(error){$("loginMsg").textContent="تعذر تسجيل الدخول. تحقق من البيانات وصلاحية حساب الموظف.";return}
+ await enterApp(data.user);
+}
+async function enterApp(user){
+ const {data:staff,error}=await db.from("staff_members").select("display_name,role,is_active").eq("user_id",user.id).maybeSingle();
+ if(error||!staff||!staff.is_active){await db.auth.signOut();$("loginMsg").textContent="هذا الحساب غير مضاف كموظف فعّال في BIG CHICKEN.";return}
+ $("login").hidden=true;$("app").hidden=false;$("who").textContent=staff.display_name+" · "+staff.role;isAdmin=staff.role==="admin";$("menuTab").hidden=!isAdmin;
+ await loadOrders();
+ if(channel)db.removeChannel(channel);
+ channel=db.channel("cashier-live-orders").on("postgres_changes",{event:"INSERT",schema:"public",table:"orders"},payload=>{const id=payload.new?.id;if(id&&!knownOrderIds.has(id)){knownOrderIds.add(id);loadOrders().then(()=>newOrderAlarm());return}loadOrders()}).on("postgres_changes",{event:"UPDATE",schema:"public",table:"orders"},()=>loadOrders()).subscribe();
+}
+async function loadOrders(){
+ const {data,error}=await db.from("orders").select("id,order_number,status,order_type,notes,total,created_at,table_id,dining_tables(table_number),order_items(item_name_ar,quantity,unit_price,line_total)").order("created_at",{ascending:false}).limit(100);
+ if(error){$("orders").innerHTML='<div class="empty">تعذر تحميل الطلبات. تأكد من صلاحيات الموظف.</div>';return}
+ orders=data||[];if(knownOrderIds.size===0){orders.forEach(o=>knownOrderIds.add(o.id))}renderOrders();if(!orders.some(o=>o.status==='awaiting_payment'))stopOrderAlarm();
+}
+
+async function loadMenu(){
+ const [cats,items]=await Promise.all([db.from("menu_categories").select("id,name_ar").eq("is_active",true).order("sort_order"),db.from("menu_items").select("id,name_ar,name_en,price,category_id,is_available").order("sort_order").order("name_ar")]);
+ if(cats.error||items.error){$("menuMsg").textContent="تعذر تحميل المنيو. تأكد من صلاحيات المدير.";return}
+ menuCategories=cats.data||[];menuItems=items.data||[];
+ $("itemCategory").innerHTML='<option value="">اختر القسم</option>'+menuCategories.map(c=>`<option value="${c.id}">${escapeHtml(c.name_ar)}</option>`).join("");
+ renderMenu();
+}
+function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function renderMenu(){
+ const host=$("menuList");host.innerHTML="";
+ if(!menuItems.length){host.textContent="لا توجد أصناف.";return}
+ menuItems.forEach(item=>{const row=document.createElement("div");row.className="menu-row";const info=document.createElement("div");info.innerHTML=`<b>${escapeHtml(item.name_ar)}</b><small>${money(item.price)} · ${item.is_available?'ظاهر للزبائن':'موقوف'}</small>`;const edit=document.createElement("button");edit.className="muted";edit.textContent="تعديل";edit.onclick=()=>editItem(item.id);const toggle=document.createElement("button");toggle.className=item.is_available?"danger":"muted";toggle.textContent=item.is_available?"إزالة من المنيو":"إعادة إظهار";toggle.onclick=()=>toggleItem(item.id,!item.is_available);row.append(info,edit,toggle);host.append(row)})
+}
+function editItem(id){const x=menuItems.find(i=>i.id===id);if(!x)return;$("itemId").value=x.id;$("itemName").value=x.name_ar;$("itemNameEn").value=x.name_en||"";$("itemPrice").value=x.price;$("itemCategory").value=x.category_id||"";$("saveItem").textContent="حفظ التعديلات";$("cancelEdit").hidden=false;$("menuMsg").textContent="تعديل الصنف: "+x.name_ar;}
+function resetItemForm(){$("itemForm").reset();$("itemId").value="";$("saveItem").textContent="إضافة الصنف";$("cancelEdit").hidden=true;$("menuMsg").textContent=""}
+async function saveItem(e){e.preventDefault();if(!isAdmin)return;const id=$("itemId").value;const payload={name_ar:$("itemName").value.trim(),name_en:$("itemNameEn").value.trim()||null,price:Number($("itemPrice").value),category_id:$("itemCategory").value,is_available:true};if(!payload.name_ar||!Number.isFinite(payload.price)||payload.price<0||!payload.category_id){$("menuMsg").textContent="أدخل الاسم والسعر والقسم بشكل صحيح.";return}const q=id?db.from("menu_items").update(payload).eq("id",id):db.from("menu_items").insert(payload);const {error}=await q;if(error){$("menuMsg").textContent="لم يتم الحفظ: "+error.message;return}$("menuMsg").textContent=id?"تم تحديث الصنف.":"تمت إضافة الصنف.";resetItemForm();await loadMenu()}
+async function toggleItem(id,available){if(!isAdmin)return;const {error}=await db.from("menu_items").update({is_available:available}).eq("id",id);if(error){$("menuMsg").textContent="تعذر تحديث الصنف: "+error.message;return}await loadMenu()}
+function switchToMenu(){if(!isAdmin)return;showingMenu=true;$("orders").hidden=true;$("tabs").querySelectorAll('button[data-status]').forEach(b=>b.classList.remove('active'));$("menuTab").classList.add('active');$("menuPanel").hidden=false;loadMenu()}
+function switchToOrders(){showingMenu=false;$("menuPanel").hidden=true;$("orders").hidden=false;$("menuTab").classList.remove('active');renderOrders()}
+$("menuTab").onclick=switchToMenu;$("itemForm").onsubmit=saveItem;$("cancelEdit").onclick=resetItemForm;
+
+function renderOrders(){
+ const host=$("orders");host.innerHTML="";
+ const shown=orders.filter(o=>currentStatus==="all"||o.status===currentStatus);
+ if(!shown.length){host.innerHTML='<div class="empty">لا توجد طلبات في هذا القسم.</div>';return}
+ shown.forEach(o=>{
+ const card=document.createElement("article");card.className="order";
+ const h=document.createElement("h3");h.textContent="طلب #"+o.order_number;
+ const badge=document.createElement("span");badge.className="status";badge.textContent=labels[o.status]||o.status;
+ const meta=document.createElement("div");meta.className="meta";
+ const table=o.dining_tables?.table_number;
+ meta.textContent=(o.order_type==="dine_in"?"طاولة "+(table??"—"):"سفري")+" · "+new Date(o.created_at).toLocaleString("ar");
+ const list=document.createElement("div");list.className="items";
+ (o.order_items||[]).forEach(it=>{const line=document.createElement("div");line.textContent=it.item_name_ar+" × "+it.quantity+" — "+money(it.line_total??it.unit_price*it.quantity);list.appendChild(line)});
+ const total=document.createElement("div");total.className="total";total.textContent="المجموع: "+money(o.total);
+ const note=document.createElement("div");note.className="meta";note.textContent=o.notes?"ملاحظة: "+o.notes:"";
+ const actions=document.createElement("div");actions.className="actions";
+ const next={awaiting_payment:["new","تم استلام المبلغ — قبول الطلب"],new:["preparing","بدء التحضير"],preparing:["ready","تأكيد أن الطلب جاهز"]}[o.status];
+ if(next){const b=document.createElement("button");b.className="primary";b.textContent=next[1];b.onclick=()=>changeStatus(o.id,next[0]);actions.appendChild(b)}
+ card.append(h,badge,meta,list,total,note,actions);host.appendChild(card);
+ });
+}
+async function changeStatus(id,status){
+ const {error}=await db.from("orders").update({status}).eq("id",id);
+ if(error){$("message").textContent="لم يتم تحديث الطلب: "+error.message;return}
+ $("message").textContent="تم تحديث حالة الطلب.";await loadOrders();if(status==="new"&&!orders.some(o=>o.status==="awaiting_payment"))stopOrderAlarm();
+}
+$("enableSound").onclick=unlockSound;$("loginBtn").onclick=login;$("password").addEventListener("keydown",e=>{if(e.key==="Enter")login()});
+$("logout").onclick=async()=>{if(channel)await db.removeChannel(channel);channel=null;stopOrderAlarm();await db.auth.signOut();$("app").hidden=true;$("login").hidden=false;$("password").value="";resetItemForm();};
+document.querySelectorAll("#tabs button[data-status]").forEach(b=>b.onclick=()=>{currentStatus=b.dataset.status;switchToOrders();document.querySelectorAll("#tabs button[data-status]").forEach(x=>x.classList.toggle("active",x===b))});
+sessionCheck();
+</script></body></html>

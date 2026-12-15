@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BIG CHICKEN | اطلب الآن</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--red:#d71920;--dark:#171717;--cream:#fff8ef;--muted:#777}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);font-family:Tahoma,Arial,sans-serif;color:var(--dark)}
+header{background:#171717;color:white;padding:22px 16px;text-align:center;border-bottom:5px solid var(--red)}
+.logo{font-weight:900;font-size:30px;letter-spacing:1px}.logo span{color:#ff343b}
+header p{margin:8px 0 0;color:#ddd}
+main{max-width:980px;margin:auto;padding:18px}
+.notice{background:#fff;border:1px solid #eee;border-radius:14px;padding:13px;margin-bottom:15px}
+.categories{display:flex;gap:8px;overflow:auto;padding:5px 0 14px}
+.categories button{border:0;border-radius:30px;padding:10px 16px;background:#eee;white-space:nowrap;font-weight:bold}
+.categories button.active{background:var(--red);color:white}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:13px}
+.item{background:white;border:1px solid #eee;border-radius:16px;padding:15px;display:flex;flex-direction:column;gap:8px}
+.item h3{margin:0;font-size:18px}.en{color:var(--muted);font-size:12px;direction:ltr;text-align:right}
+.desc{color:#555;font-size:13px;line-height:1.6;min-height:38px}.price{font-weight:900;color:var(--red);margin-top:auto}
+.add{border:0;background:var(--dark);color:white;border-radius:10px;padding:11px;font-weight:bold;position:relative;overflow:hidden}.add:active{transform:scale(.97)}
+.fly-item{position:fixed;z-index:99;pointer-events:none;margin:0;border-radius:12px;background:var(--red);color:#fff;padding:9px 13px;font-weight:900;box-shadow:0 8px 22px #0004;transition:transform .65s cubic-bezier(.2,.8,.25,1),opacity .65s ease;will-change:transform,opacity}
+.table-box{margin-top:12px;padding:12px;background:#fff8ef;border:1px solid #f0d7c8;border-radius:12px}.table-box label{display:block;font-weight:900}.table-box input{margin-top:7px}.table-error{color:#c51620;font-size:12px;min-height:18px;margin-top:4px}
+.cart{display:none;position:fixed;z-index:20;left:12px;right:12px;bottom:88px;margin:0 auto;max-width:620px;max-height:65vh;overflow:auto;background:white;border:2px solid var(--red);border-radius:18px;padding:16px;box-shadow:0 12px 35px #0004}.cart.open{display:block}
+.cart-fab{position:fixed;z-index:21;bottom:18px;left:50%;transform:translateX(-50%);width:64px;height:64px;border:0;border-radius:50%;background:var(--red);color:#fff;box-shadow:0 6px 20px #0004;font-size:25px;display:flex;align-items:center;justify-content:center}
+.cart-fab span{position:absolute;top:-4px;right:-4px;min-width:23px;height:23px;padding:2px 6px;border-radius:20px;background:#171717;color:white;font-size:12px;font-weight:bold;display:flex;align-items:center;justify-content:center}
+.cart-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.cart-close{border:0;background:#eee;border-radius:50%;width:32px;height:32px;font-size:18px}
+.cartrow{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #eee}
+.qty button{border:0;border-radius:8px;padding:5px 10px;background:#eee;font-weight:bold}
+input,textarea{width:100%;border:1px solid #ddd;border-radius:10px;padding:12px;font:inherit;margin-top:8px}
+.send{width:100%;background:var(--red);color:white;border:0;border-radius:12px;padding:14px;font-weight:900;font-size:16px;margin-top:10px}
+.small{color:var(--muted);font-size:12px}.empty{text-align:center;color:var(--muted);padding:25px}
+#status{margin-top:10px;font-weight:bold}
+.tracking{background:#fff;border:2px solid #171717;border-radius:16px;padding:15px;margin:16px 0;display:none}
+.tracking.show{display:block}.ready-alert{display:none;margin-top:12px;background:#fff0d6;border:2px solid #f0a000;border-radius:12px;padding:12px;text-align:center}.ready-alert.show{display:block}.ready-alert button{margin-top:8px;border:0;border-radius:10px;background:#16803c;color:white;padding:11px 22px;font-weight:900;font-size:15px}.track-steps{display:flex;gap:6px;margin-top:12px}.track-step{flex:1;text-align:center;padding:9px 4px;border-radius:10px;background:#eee;color:#777;font-size:11px;font-weight:bold}.track-step.done{background:#d71920;color:white}.track-number{font-weight:900;color:#d71920;font-size:20px}
+@media(max-width:480px){.logo{font-size:25px}main{padding:12px}}
+</style>
+</head>
+<body>
+<header><div class="logo" id="secretAdminTrigger" role="button" tabindex="0" aria-label="BIG CHICKEN">BIG <span>CHICKEN</span></div><p>طازج، مقرمش، وعلى مزاجك 🍗</p></header>
+<main>
+ <div class="notice"><strong id="tableLabel">الطلب من المطعم</strong><div class="small">اختر الأصناف وأضفها إلى السلة ثم أرسل طلبك.</div></div>
+ <nav class="categories" id="categories"></nav>
+ <section class="tracking" id="tracking"><div><b>📦 تتبّع طلبك</b></div><div class="track-number" id="trackNumber"></div><div id="trackStatus" style="font-weight:bold;margin-top:6px">جاري التحقق من حالة الطلب...</div><div class="track-steps" id="trackSteps"><div class="track-step">تم القبول</div><div class="track-step">جاري التحضير</div><div class="track-step">الطلب جاهز</div></div><div class="ready-alert" id="readyAlert"><strong>🔔 طلبك جاهز! ناطرينك</strong><div class="small">التنبيه الصوتي مستمر لحد ما تضغط تم.</div><button id="readyDone" type="button">تم</button></div><div class="small" style="margin-top:8px">تتحدث الحالة تلقائياً أثناء بقاء الصفحة مفتوحة.</div></section>
+ <section class="grid" id="items"><div class="empty">جاري تحميل المنيو...</div></section>
+ <section class="cart" id="cartPanel" aria-label="سلة الطلب">
+  <div class="cart-head"><strong>🛒 سلة الطلب</strong><button class="cart-close" id="closeCart" aria-label="إغلاق">×</button></div><div id="cartItems" class="empty">السلة فارغة حالياً</div>
+  <div style="display:flex;justify-content:space-between;margin-top:10px;font-weight:900"><span>المجموع</span><span id="total">0</span></div>
+  <div class="table-box"><label for="tableNumber">رقم الطاولة <span style="color:#d71920">(مطلوب)</span></label><input id="tableNumber" type="number" inputmode="numeric" min="1" max="10" step="1" placeholder="اكتب رقم الطاولة من 1 إلى 10" required><div class="table-error" id="tableError">لن تتمكن من إرسال الطلب قبل إدخال رقم الطاولة.</div></div>
+  <textarea id="note" rows="2" placeholder="ملاحظات على الطلب (اختياري)"></textarea>
+  <button class="send" id="sendOrder">إرسال الطلب للكاشير</button>
+  <div id="status" role="status"></div>
+ </section>
+ <button class="cart-fab" id="cartFab" aria-label="عرض السلة">🛒<span id="cartCount">0</span></button>
+ <p class="small" style="text-align:center;margin:18px 0 100px">BIG CHICKEN · قائمة تجريبية والأسعار قابلة للتعديل</p>
+</main>
+<script>
+const SUPABASE_URL = "https://sbbsskehpkqdnngzplgn.supabase.co";
+const SUPABASE_KEY = "sb_publishable_6dKhjuq27JQRrhYIkr1ZEg_v1R8DpSE";
+const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+// Hidden staff entrance: 10 logo activations within 7 seconds.
+(()=>{
+ const trigger=document.getElementById("secretAdminTrigger");
+ let taps=0,resetTimer=null;
+ const reset=()=>{taps=0;if(resetTimer){clearTimeout(resetTimer);resetTimer=null;}};
+ const activate=()=>{
+   if(taps===0) resetTimer=setTimeout(reset,7000);
+   taps++;
+   if(taps>=10){reset();window.location.href="manager.html";}
+ };
+ trigger.addEventListener("click",activate);
+ trigger.addEventListener("keydown",e=>{
+   if(e.key==="Enter"||e.key===" "){e.preventDefault();trigger.click();}
+ });
+})();
+const params = new URLSearchParams(location.search);
+const tableInput = document.getElementById("tableNumber");
+const tableError = document.getElementById("tableError");
+const presetTable = Number(params.get("table") || 0);
+if(Number.isInteger(presetTable)&&presetTable>=1&&presetTable<=10){tableInput.value=String(presetTable);document.getElementById("tableLabel").textContent=`الطلب للطاولة رقم ${presetTable}`;}else{document.getElementById("tableLabel").textContent="الطلب من المطعم";}
+tableInput.addEventListener("input",()=>{const n=Number(tableInput.value);const ok=Number.isInteger(n)&&n>=1&&n<=10;tableError.textContent=ok?"تم تحديد الطاولة رقم "+n:"أدخل رقم طاولة صحيحاً من 1 إلى 10.";document.getElementById("tableLabel").textContent=ok?`الطلب للطاولة رقم ${n}`:"الطلب من المطعم";});
+let categories=[],items=[],activeCategory=null,cart={};
+const statusNames={awaiting_payment:"طلبك وصل! المندوب سيحصل المبلغ عند طاولتك قبل قبول الطلب.",new:"تم قبول طلبك! 🍗",preparing:"طلبك الآن قيد التحضير 👨‍🍳",ready:"طلبك جاهز! تفضل للاستلام 🍗",delivered:"تم تسليم طلبك، صحتين وعافية!",cancelled:"تم إلغاء الطلب"};
+let trackedOrderId=localStorage.getItem("bc_last_order_id"),lastTrackedStatus=null,trackTimer=null,audioCtx=null,readyRingTimer=null;
+function clickSound(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==="suspended")audioCtx.resume();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.connect(g);g.connect(audioCtx.destination);o.frequency.value=650;g.gain.setValueAtTime(.045,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.07);o.start();o.stop(audioCtx.currentTime+.07)}catch(e){}}
+document.addEventListener("click",e=>{if(e.target.closest("button"))clickSound();},true);
+function animateToCart(button){const target=document.getElementById("cartFab");const a=button.getBoundingClientRect(),b=target.getBoundingClientRect();const chip=document.createElement("div");chip.className="fly-item";chip.textContent="🍗 +1";chip.style.left=(a.left+a.width/2-28)+"px";chip.style.top=(a.top+a.height/2-18)+"px";document.body.appendChild(chip);const dx=(b.left+b.width/2)-(a.left+a.width/2),dy=(b.top+b.height/2)-(a.top+a.height/2);requestAnimationFrame(()=>{chip.style.transform=`translate(${dx}px,${dy}px) scale(.25) rotate(18deg)`;chip.style.opacity=".15";});setTimeout(()=>chip.remove(),700);target.animate([{transform:"translateX(-50%) scale(1)"},{transform:"translateX(-50%) scale(1.18)"},{transform:"translateX(-50%) scale(1)"}],{duration:380,easing:"ease-out"});}
+function playReadyBeep(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==="suspended")audioCtx.resume();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type="sine";o.frequency.setValueAtTime(880,audioCtx.currentTime);o.frequency.setValueAtTime(660,audioCtx.currentTime+.18);g.gain.setValueAtTime(.0001,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.16,audioCtx.currentTime+.025);g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+.38);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.4)}catch(e){}}
+function stopReadyRing(){if(readyRingTimer){clearInterval(readyRingTimer);readyRingTimer=null;}}
+function startReadyRing(){if(readyRingTimer)return;playReadyBeep();readyRingTimer=setInterval(playReadyBeep,1100);}
+function acknowledgeReady(){if(!trackedOrderId)return;localStorage.setItem("bc_ready_ack_"+trackedOrderId,"1");stopReadyRing();document.getElementById("readyAlert").classList.remove("show");}
+document.getElementById("readyDone").addEventListener("click",acknowledgeReady);
+function renderTracking(row){const box=document.getElementById("tracking");box.classList.add("show");document.getElementById("trackNumber").textContent="رقم الطلب #"+row.order_number;document.getElementById("trackStatus").textContent=statusNames[row.status]||row.status;const steps=["new","preparing","ready"],idx=steps.indexOf(row.status);document.querySelectorAll("#trackSteps .track-step").forEach((el,i)=>el.classList.toggle("done",idx>=0&&i<=idx));if(row.status==="cancelled"||row.status==="delivered")document.getElementById("trackSteps").style.opacity=".55";else document.getElementById("trackSteps").style.opacity="1";const alert=document.getElementById("readyAlert");if(row.status==="ready"&&!localStorage.getItem("bc_ready_ack_"+trackedOrderId)){alert.classList.add("show");startReadyRing();}else{alert.classList.remove("show");stopReadyRing();}}
+async function checkTrackedOrder(){if(!trackedOrderId)return;const {data,error}=await db.rpc("get_public_order_status",{p_order_id:trackedOrderId});if(error)return;const row=Array.isArray(data)?data[0]:data;if(row)renderTracking(row);}
+function startTracking(){if(!trackedOrderId)return;checkTrackedOrder();if(trackTimer)clearInterval(trackTimer);trackTimer=setInterval(checkTrackedOrder,7000);}
+
+const money = n => new Intl.NumberFormat("ar-SY").format(Number(n))+" ل.س";
+async function load(){
+ const [c,i] = await Promise.all([
+  db.from("menu_categories").select("id,name_ar,name_en,sort_order").eq("is_active",true).order("sort_order"),
+  db.from("menu_items").select("id,category_id,name_ar,name_en,description_ar,price").eq("is_available",true).order("sort_order")
+ ]);
+ if(c.error||i.error){document.getElementById("items").innerHTML='<div class="empty">تعذر تحميل القائمة. تحقق من الاتصال وإعدادات قاعدة البيانات.</div>';return}
+ categories=c.data||[];items=i.data||[];activeCategory=categories[0]?.id||null;renderCategories();renderItems();
+}
+function renderCategories(){
+ const el=document.getElementById("categories");el.innerHTML="";
+ categories.forEach(c=>{const b=document.createElement("button");b.textContent=c.name_ar;b.className=c.id===activeCategory?"active":"";b.onclick=()=>{activeCategory=c.id;renderCategories();renderItems()};el.appendChild(b)});
+}
+function renderItems(){
+ const el=document.getElementById("items");const list=items.filter(x=>x.category_id===activeCategory);el.innerHTML="";
+ if(!list.length){el.innerHTML='<div class="empty">لا توجد أصناف في هذا القسم حالياً.</div>';return}
+ list.forEach(x=>{const card=document.createElement("article");card.className="item";
+ const h=document.createElement("h3");h.textContent=x.name_ar;
+ const en=document.createElement("div");en.className="en";en.textContent=x.name_en||"";
+ const d=document.createElement("div");d.className="desc";d.textContent=x.description_ar||"";
+ const p=document.createElement("div");p.className="price";p.textContent=money(x.price);
+ const a=document.createElement("button");a.className="add";a.textContent="أضف إلى السلة";a.onclick=()=>{animateToCart(a);cart[x.id]=(cart[x.id]||0)+1;renderCart()};
+ card.append(h,en,d,p,a);el.appendChild(card)});
+}
+function renderCart(){
+ const el=document.getElementById("cartItems");el.innerHTML="";let total=0,count=0;
+ Object.entries(cart).forEach(([id,q])=>{const x=items.find(i=>i.id===id);if(!x)return;total+=Number(x.price)*q;count+=q;
+ const row=document.createElement("div");row.className="cartrow";
+ const name=document.createElement("span");name.textContent=x.name_ar+" × "+q;
+ const controls=document.createElement("span");controls.className="qty";
+ const minus=document.createElement("button");minus.textContent="−";minus.onclick=()=>{cart[id]--;if(cart[id]<=0)delete cart[id];renderCart()};
+ const plus=document.createElement("button");plus.textContent="+";plus.onclick=()=>{cart[id]++;renderCart()};
+ controls.append(minus,plus);row.append(name,controls);el.appendChild(row)});
+ if(!count)el.innerHTML='<div class="empty">السلة فارغة حالياً</div>';
+ document.getElementById("total").textContent=money(total);
+ document.getElementById("cartCount").textContent=count;
+}
+document.getElementById("cartFab").onclick=()=>{document.getElementById("cartPanel").classList.toggle("open")};
+document.getElementById("closeCart").onclick=()=>{document.getElementById("cartPanel").classList.remove("open")};
+document.getElementById("sendOrder").onclick=async()=>{
+ const status=document.getElementById("status");const entries=Object.entries(cart);
+ const tableNo=Number(tableInput.value);if(!Number.isInteger(tableNo)||tableNo<1||tableNo>10){status.textContent="يرجى إدخال رقم الطاولة من 1 إلى 10 قبل إرسال الطلب.";tableInput.focus();tableError.textContent="رقم الطاولة مطلوب لإكمال الطلب.";return}
+ if(!entries.length){status.textContent="أضف صنفاً واحداً على الأقل.";return}
+ const button=document.getElementById("sendOrder");button.disabled=true;button.textContent="جارٍ إرسال الطلب...";
+ const payload=entries.map(([id,quantity])=>({menu_item_id:id,quantity}));
+ const {data,error}=await db.rpc("place_table_order",{p_table_number:tableNo,p_items:payload,p_customer_note:document.getElementById("note").value.trim()||null});
+ button.disabled=false;button.textContent="إرسال الطلب للكاشير";
+ if(error){status.textContent="لم يتم إرسال الطلب: "+error.message;return}
+ const order=Array.isArray(data)?data[0]:data;
+ status.textContent=`تم إرسال طلبك! بانتظار تحصيل المبلغ عند طاولتك قبل قبول الطلب. رقم الطلب: ${order?.order_number??"—"} · المجموع: ${money(order?.total??0)}`;
+ if(order?.order_id){trackedOrderId=order.order_id;localStorage.setItem("bc_last_order_id",trackedOrderId);lastTrackedStatus=null;startTracking()}
+ cart={};renderCart();document.getElementById("note").value="";document.getElementById("cartPanel").classList.remove("open");
+};
+load();startTracking();
+</script>
+</body></html>
