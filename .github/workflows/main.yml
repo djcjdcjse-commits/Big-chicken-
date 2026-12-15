@@ -43,6 +43,34 @@ jobs:
         run: |
           mkdir -p android-project/app/src/main/res/drawable
           cp app/src/main/res/drawable/big_chicken_icon.png android-project/app/src/main/res/drawable/big_chicken_icon.png
+          test -s android-project/app/src/main/res/drawable/big_chicken_icon.png
+
+      - name: Set launcher icon
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("android-project/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+
+          if '<application' not in s:
+              raise SystemExit("Application tag not found")
+
+          for attr in ("icon", "roundIcon"):
+              pattern = rf'android:{attr}="[^"]*"'
+              replacement = f'android:{attr}="@drawable/big_chicken_icon"'
+              if re.search(pattern, s):
+                  s = re.sub(pattern, replacement, s, count=1)
+              else:
+                  s = s.replace(
+                      '<application',
+                      f'<application\n        {replacement}',
+                      1
+                  )
+
+          p.write_text(s)
+          PY
 
       - name: Build APK
         run: cd android-project && gradle assembleDebug
