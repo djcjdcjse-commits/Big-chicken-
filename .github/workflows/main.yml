@@ -6,6 +6,7 @@ on:
   push:
     paths:
       - 'BIG_CHICKEN_MOBILE_BUILD.zip'
+      - 'app/src/main/res/drawable/big_chicken_icon.png'
       - '.github/workflows/main.yml'
 
 jobs:
@@ -28,13 +29,18 @@ jobs:
           gradle-version: '8.9'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
+        uses: android-actions/setup-android@v3
 
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Extract project
         run: unzip -q BIG_CHICKEN_MOBILE_BUILD.zip -d android-project
+
+      - name: Copy app icon
+        run: |
+          mkdir -p android-project/app/src/main/res/drawable
+          cp app/src/main/res/drawable/big_chicken_icon.png android-project/app/src/main/res/drawable/big_chicken_icon.png
 
       - name: Build APK
         run: cd android-project && gradle assembleDebug
